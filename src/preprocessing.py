@@ -37,17 +37,20 @@ def rectangular_minmax_numpy(
     if operation not in ("min", "max"):
         raise ValueError("operation phai la 'min' hoac 'max'.")
 
-    px, py = kernel_width // 2, kernel_height // 2
-    padded = np.pad(gray, ((py, py), (px, px)), mode="edge")
-    result = gray.copy()
+    # Min/max tren kernel chu nhat tach thanh hai lan quet 1D cung kieu bien.
+    reduction = np.minimum if operation == "min" else np.maximum
     height, width = gray.shape
-    for dy in range(kernel_height):
-        for dx in range(kernel_width):
-            neighborhood = padded[dy:dy + height, dx:dx + width]
-            if operation == "min":
-                np.minimum(result, neighborhood, out=result)
-            else:
-                np.maximum(result, neighborhood, out=result)
+    px, py = kernel_width // 2, kernel_height // 2
+
+    horizontal = gray.copy()
+    padded = np.pad(gray, ((0, 0), (px, px)), mode="edge")
+    for offset in range(kernel_width):
+        reduction(horizontal, padded[:, offset:offset+width], out=horizontal)
+
+    result = horizontal.copy()
+    padded = np.pad(horizontal, ((py, py), (0, 0)), mode="edge")
+    for offset in range(kernel_height):
+        reduction(result, padded[offset:offset+height], out=result)
     return result
 
 

@@ -29,7 +29,7 @@ CLI lưu ảnh trung gian và ảnh biển số trong `results/`. Dùng `--camer
 
 ## Thuật toán
 
-1. **Định vị** (`src/preprocessing.py`, `src/detection.py`). Sobel Gx, top-hat và closing tự cài đặt bằng NumPy. Kết hợp biên và tương phản, ngưỡng Otsu, tìm contour theo nhiều kích thước kernel. Lọc ứng viên theo kích thước, tỉ lệ và mật độ biên. Trả hộp trục song song theo tọa độ ảnh gốc.
+1. **Định vị** (`src/preprocessing.py`, `src/detection.py`). Sobel Gx, top-hat và closing tự cài đặt bằng NumPy. Kết hợp biên và tương phản, ngưỡng Otsu, tìm contour theo nhiều kích thước kernel. Kernel nhỏ giữ cụm nét ở biển xa. Dò contour qua nhiều ngưỡng sáng để căn biên, rồi xếp hạng theo cụm nét giống hàng ký tự một hoặc hai dòng. Phép min/max của kernel chữ nhật được tách theo hai trục để giảm chi phí tính toán. Tọa độ hộp trả về theo ảnh gốc.
 2. **Hiệu chỉnh và tách** (`src/deskew.py`, `src/segmentation.py`). Hough ước lượng góc nghiêng trong mặt phẳng. Otsu và histogram chiếu tách một hoặc hai dòng và các ký tự. Ảnh nghiêng phối cảnh mạnh có thể cần hiệu chỉnh thêm.
 3. **Đọc và kiểm tra** (`src/recognition.py`). So khớp mẫu bằng cosine trên ảnh ký tự đã chuẩn hóa. HOG + k-NN lấy ba láng giềng có trọng số. So sánh với Tesseract trên cùng tập ảnh có nhãn. Cú pháp kiểm tra mã khu vực và seri theo các dạng biển dân sự thông dụng, đồng thời thử sửa các cặp dễ nhầm theo vị trí. Biển đặc biệt nằm ngoài phạm vi bộ quy tắc.
 4. **Luồng dùng chung** (`src/pipeline.py`). CLI, web và đánh giá dùng cùng mã. Bản này dùng thuật toán xử lý ảnh truyền thống để định vị biển số. Hai trọng số YOLO của bản tham khảo không cần cho luồng chính.
@@ -54,6 +54,23 @@ Tải [Vietnamese License Plate OCR v1](https://www.kaggle.com/datasets/wirqhuy/
 | Tesseract | 10/100 | 10/100 | 75,19% |
 
 Đây là phép đo OCR trên ảnh biển cắt sẵn, độc lập với định vị. Số liệu ảnh tự chụp cần đo theo mục dưới.
+
+## Tái chạy phép đo định vị công khai
+
+Lấy thư mục `Dataset/Valid` tại phiên bản [`1f23fbc` của bộ dữ liệu UET](https://github.com/ng-d-ng-may-tinh-K62-UET-M1/yolo-dataset/tree/1f23fbcf8939f5f04776f2f2762f7e273a5e2c67). Đặt ảnh và nhãn YOLO cùng tên vào cùng thư mục. Phép đo dùng một hộp chuẩn trên mỗi ảnh:
+
+```powershell
+.\.venv\Scripts\python.exe evaluate_detection.py data/private/uet/Dataset/Valid
+```
+
+| Chỉ số trên cùng 100 ảnh | Bộ định vị ở `3900f4e` | Bản hiện tại |
+|---|---:|---:|
+| Khung đứng đầu đạt IoU ≥ 0,5 | 43/100 | 80/100 |
+| IoU trung bình của khung đứng đầu | 0,3703 | 0,6918 |
+| Khung đứng đầu đạt ngưỡng khi biển cao dưới 30 px trong ảnh gốc | 7/28 | 20/28 |
+| Có ít nhất một trong 8 đề xuất đạt IoU ≥ 0,5 | 51/100 | 85/100 |
+
+Phép đo trên đánh giá bộ định vị trước OCR. Các ngưỡng được thử trên một nhóm ảnh khác, đã loại ảnh trùng và ảnh gần trùng với `Valid` theo băm ảnh. Không đưa ảnh nguồn hay CSV chi tiết vào kho mã.
 
 ## Đánh giá trên dữ liệu thật
 
