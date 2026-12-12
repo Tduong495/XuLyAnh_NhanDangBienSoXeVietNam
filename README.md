@@ -88,3 +88,21 @@ Tạo manifest JSONL UTF-8, mỗi dòng là một ảnh có một biển đã g�
 ```
 
 CSV lưu IoU định vị, IoU của kết quả cuối, chuỗi dự đoán, số lỗi chỉnh sửa ký tự và thời gian từng ảnh. Console in trung bình IoU, tỷ lệ định vị IoU ≥ 0,5, tỷ lệ đúng cả biển, CER và thời gian theo phương pháp. Chỉ tính kết quả OCR đúng nếu khung khớp nhãn với IoU ≥ 0,5. Khi báo cáo, ghi cấu hình máy, kích thước tập và phân tích các trường hợp sai. Bộ mã nguồn chưa kèm bộ ảnh thực và số liệu thực nghiệm của nhóm.
+
+## Kiểm thử web bằng Playwright
+
+Trong PowerShell tại thư mục dự án, cài bộ kiểm thử và Chromium:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\run.bat
+```
+
+Giữ server chạy và thực thi trong cửa sổ PowerShell thứ hai:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests/e2e -v
+```
+
+Các ca kiểm thử tải ảnh mẫu, xử lý lỗi ảnh hỏng và tải video kết quả. Có thể đặt `ALPR_TEST_URL` nếu server kiểm thử chạy trên cổng khác.
