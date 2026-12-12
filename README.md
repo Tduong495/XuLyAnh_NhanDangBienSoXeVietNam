@@ -22,6 +22,7 @@ Linux/macOS có thể chạy `python -m uvicorn app:app --host 127.0.0.1 --port 
 
 ```powershell
 .\.venv\Scripts\python.exe check_algorithms.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_detection.py -v
 .\.venv\Scripts\python.exe main.py --image data/images/anh_gia_lap.png --no-display
 ```
 
