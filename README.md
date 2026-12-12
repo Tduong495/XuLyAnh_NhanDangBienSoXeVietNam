@@ -34,7 +34,26 @@ CLI lưu ảnh trung gian và ảnh biển số trong `results/`. Dùng `--camer
 3. **Đọc và kiểm tra** (`src/recognition.py`). So khớp mẫu bằng cosine trên ảnh ký tự đã chuẩn hóa. HOG + k-NN lấy ba láng giềng có trọng số. So sánh với Tesseract trên cùng tập ảnh có nhãn. Cú pháp kiểm tra mã khu vực và seri theo các dạng biển dân sự thông dụng, đồng thời thử sửa các cặp dễ nhầm theo vị trí. Biển đặc biệt nằm ngoài phạm vi bộ quy tắc.
 4. **Luồng dùng chung** (`src/pipeline.py`). CLI, web và đánh giá dùng cùng mã. Bản này dùng thuật toán xử lý ảnh truyền thống để định vị biển số. Hai trọng số YOLO của bản tham khảo không cần cho luồng chính.
 
-Hai bộ nhận dạng mặc định dùng chữ số/chữ cái tổng hợp từ nhiều font OpenCV, phù hợp kiểm thử và làm mốc so sánh ban đầu. Để bổ sung mẫu thực từ **tập huấn luyện**, đặt `ALPR_GLYPHS` trỏ tới thư mục dạng `A/*.png`, `0/*.png`, … với ký tự sáng trên nền đen. Khởi động lại ứng dụng sau khi thay mẫu. Giữ ảnh và ký tự từ tập đánh giá tách khỏi các mẫu này.
+Hai bộ nhận dạng mặc định dùng mẫu font OpenCV kết hợp ngân hàng mẫu ký tự tách từ tập **huấn luyện** Vietnamese License Plate OCR v1. Mẫu được gán nhãn tự động bằng cách ghép thứ tự ký tự với nhãn toàn biển khi số lượng khớp. Quá trình tạo mẫu loại các chuỗi xuất hiện ở tập validation. Nguồn và giấy phép được ghi trong [models/NOTICE.md](models/NOTICE.md).
+
+Để bổ sung mẫu do nhóm gán nhãn, đặt `ALPR_GLYPHS` trỏ tới thư mục dạng `A/*.png`, `0/*.png`, … với ký tự sáng trên nền đen. Khởi động lại ứng dụng sau khi thay mẫu. Giữ ảnh và ký tự từ tập đánh giá tách khỏi các mẫu này.
+
+## Tái chạy phép đo OCR công khai
+
+Tải [Vietnamese License Plate OCR v1](https://www.kaggle.com/datasets/wirqhuy/vietnamese-license-plate-ocr) dưới dạng ZIP. Lệnh đầu tái tạo ngân hàng mẫu đã đi kèm repo. Lệnh sau lấy 100 biển khác nhau trong validation với seed 14 và ghi kết quả theo ảnh vào CSV.
+
+```powershell
+.\.venv\Scripts\python.exe prepare_glyphs.py vietnamese-license-plate-ocr.zip
+.\.venv\Scripts\python.exe evaluate_crops.py vietnamese-license-plate-ocr.zip --methods template hog tesseract
+```
+
+| Phương pháp | Đúng cả biển trước khi sửa | Đúng cả biển sau khi sửa | CER sau khi sửa |
+|---|---:|---:|---:|
+| So khớp mẫu | 0/100 | 10/100 | 64,32% |
+| HOG + k-NN | 0/100 | 18/100 | 58,64% |
+| Tesseract | 10/100 | 10/100 | 75,19% |
+
+Đây là phép đo OCR trên ảnh biển cắt sẵn, độc lập với định vị. Số liệu ảnh tự chụp cần đo theo mục dưới.
 
 ## Đánh giá trên dữ liệu thật
 

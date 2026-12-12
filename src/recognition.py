@@ -11,7 +11,7 @@ import subprocess
 import cv2
 import numpy as np
 
-from src.segmentation import segment
+from src.segmentation import geometry_score, segment_candidates
 
 ALPHABET = string.digits + string.ascii_uppercase
 METHODS = ("template", "hog", "tesseract")
@@ -24,6 +24,7 @@ PROVINCE_CODES = frozenset(
 )
 FONT_FACES = (cv2.FONT_HERSHEY_SIMPLEX, cv2.FONT_HERSHEY_DUPLEX,
               cv2.FONT_HERSHEY_COMPLEX_SMALL, cv2.FONT_HERSHEY_TRIPLEX)
+PUBLIC_GLYPHS = Path(__file__).resolve().parents[1] / "models" / "ocr_glyphs.npz"
 HOG = cv2.HOGDescriptor((24, 32), (8, 8), (4, 4), (4, 4), 9)
 
 
@@ -40,7 +41,7 @@ def normalize(glyph: np.ndarray) -> np.ndarray:
 
 
 @lru_cache(maxsize=1)
-def prototypes() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def prototypes() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     labels, vectors, features = [], [], []
     for char in ALPHABET:
         for font in FONT_FACES:
@@ -49,6 +50,12 @@ def prototypes() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
                 cv2.putText(glyph, char, (8, 46), font, 1.25, 255, thickness, cv2.LINE_AA)
                 glyph = normalize(glyph)
                 labels.append(char)
+                vectors.append(glyph.flatten())
+                features.append(HOG.compute(glyph).flatten())
+    if PUBLIC_GLYPHS.is_file():
+        with np.load(PUBLIC_GLYPHS, allow_pickle=False) as bank:
+            for label, glyph in zip(bank["labels"], bank["glyphs"], strict=True):
+                labels.append(str(label))
                 vectors.append(glyph.flatten())
                 features.append(HOG.compute(glyph).flatten())
     source = os.environ.get("ALPR_GLYPHS", "").strip()
@@ -67,21 +74,26 @@ def prototypes() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
                 labels.append(label)
                 vectors.append(glyph.flatten())
                 features.append(HOG.compute(glyph).flatten())
-    return np.array(labels), np.array(vectors, np.float32) / 255.0, np.array(features)
+    templates = np.array(vectors, np.float32) / 255.0
+    templates /= np.maximum(np.linalg.norm(templates, axis=1, keepdims=True), 1e-6)
+    feature_matrix = np.array(features)
+    squared_norms = np.einsum("ij,ij->i", feature_matrix, feature_matrix)
+    return np.array(labels), templates, feature_matrix, squared_norms
 
 
 def classify(glyph: np.ndarray, method: str) -> tuple[str, float]:
-    labels, templates, features = prototypes()
+    labels, templates, features, squared_norms = prototypes()
     glyph = normalize(glyph)
     if method == "template":
         vector = glyph.flatten().astype(np.float32) / 255
-        denom = np.linalg.norm(templates, axis=1) * np.linalg.norm(vector)
-        scores = (templates @ vector) / np.maximum(denom, 1e-6)
+        vector /= max(np.linalg.norm(vector), 1e-6)
+        scores = np.einsum("ij,j->i", templates, vector)
         idx = int(np.argmax(scores))
         return str(labels[idx]), float(scores[idx])
 
     query = HOG.compute(glyph).flatten()
-    distances = np.linalg.norm(features-query, axis=1)
+    squares = squared_norms + np.dot(query, query) - 2*np.einsum("ij,j->i", features, query)
+    distances = np.sqrt(np.maximum(squares, 0))
     neighbors = np.argsort(distances, kind="stable")[:3]
     votes = {}
     for idx in neighbors:
@@ -130,9 +142,12 @@ def recognize(crop: np.ndarray, method: str) -> tuple[str, bool, float, list[int
         text, valid = normalize_plate(result.stdout.decode("utf-8", errors="replace"))
         return text, valid, 0.0, []
 
-    rows = segment(crop)
-    predictions = [classify(glyph, method) for row in rows for glyph in row]
-    if not predictions:
-        return "", False, 0.0, []
-    text, valid = normalize_plate("".join(char for char, _ in predictions))
-    return text, valid, float(np.mean([score for _, score in predictions])), [len(row) for row in rows]
+    best = None
+    for rows in segment_candidates(crop)[:5]:
+        predictions = [classify(glyph, method) for row in rows for glyph in row]
+        text, valid = normalize_plate("".join(char for char, _ in predictions))
+        confidence = float(np.mean([score for _, score in predictions]))
+        rank = confidence + 0.12 * valid + 0.10 * geometry_score(rows)
+        if best is None or rank > best[0]:
+            best = (rank, text, valid, confidence, [len(row) for row in rows])
+    return best[1:] if best else ("", False, 0.0, [])
