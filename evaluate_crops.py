@@ -15,7 +15,26 @@ from src.deskew import deskew_plate
 from src.recognition import METHODS, recognize
 
 
-def evaluate(archive: ZipFile, count: int, methods: list[str], seed: int) -> list[dict]:
+LAYOUTS = ("mot-dong", "hai-dong", "khong-ro")
+
+
+def read_layouts(path: Path) -> dict[str, str]:
+    layouts = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not reader.fieldnames or not {"image", "layout"}.issubset(reader.fieldnames):
+            raise ValueError("CSV can cot image va layout.")
+        for row in reader:
+            image = (row["image"] or "").strip()
+            layout = (row["layout"] or "").strip()
+            if not image or layout not in LAYOUTS or image in layouts:
+                raise ValueError(f"Nhan bo cuc khong hop le o dong {reader.line_num}.")
+            layouts[image] = layout
+    return layouts
+
+
+def evaluate(archive: ZipFile, count: int, methods: list[str], seed: int,
+             layouts: dict[str, str] | None = None) -> list[dict]:
     distinct = {}
     for relative, label in sorted(labels(archive, "val")):
         expected = clean(label)
@@ -32,10 +51,19 @@ def evaluate(archive: ZipFile, count: int, methods: list[str], seed: int) -> lis
         crop, _ = deskew_plate(image)
         for method in methods:
             text, valid, _, _ = recognize(crop, method)
-            records.append({"image": relative, "method": method, "exact": text == expected,
-                            "characters": len(expected), "edit_errors": edit_distance(expected, text),
-                            "empty": not text, "syntax_ok": valid})
+            row = {"image": relative, "method": method, "exact": text == expected,
+                   "characters": len(expected), "edit_errors": edit_distance(expected, text),
+                   "empty": not text, "syntax_ok": valid}
+            if layouts is not None:
+                row["layout"] = layouts.get(relative, "khong-ro")
+            records.append(row)
     return records
+
+
+def summary(group: list[dict]) -> str:
+    exact = sum(row["exact"] for row in group)
+    cer = sum(row["edit_errors"] for row in group) / sum(row["characters"] for row in group)
+    return f"dung ca bien {exact}/{len(group)}, CER {cer:.2%}"
 
 
 def main() -> None:
@@ -45,10 +73,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=14)
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=["template", "hog"])
     parser.add_argument("--output", type=Path, default=Path("results/public_crop_ocr.csv"))
+    parser.add_argument("--layout-labels", type=Path, help="CSV image,layout doc tu quan sat anh")
     args = parser.parse_args()
     methods = list(dict.fromkeys(args.methods))
+    layouts = read_layouts(args.layout_labels) if args.layout_labels else None
     with ZipFile(args.zip) as archive:
-        rows = evaluate(archive, args.count, methods, args.seed)
+        rows = evaluate(archive, args.count, methods, args.seed, layouts)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8-sig", newline="") as stream:
@@ -57,9 +87,12 @@ def main() -> None:
         writer.writerows(rows)
     for method in methods:
         group = [row for row in rows if row["method"] == method]
-        exact = sum(row["exact"] for row in group)
-        cer = sum(row["edit_errors"] for row in group) / sum(row["characters"] for row in group)
-        print(f"{method}: dung ca bien {exact}/{len(group)}, CER {cer:.2%}")
+        print(f"{method}: {summary(group)}")
+        if layouts is not None:
+            for layout in LAYOUTS:
+                subgroup = [row for row in group if row["layout"] == layout]
+                if subgroup:
+                    print(f"  {layout}: {summary(subgroup)}")
     print(f"CSV: {args.output}")
 
 

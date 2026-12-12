@@ -2,6 +2,16 @@
 
 Dự án đề tài 14. Web FastAPI nhận ảnh, video tải lên hoặc video mẫu cục bộ. Kết quả gồm khung biển số, ảnh cắt, chuỗi ký tự, trạng thái cú pháp và thời điểm trong video. Có thể tải video AVI đã đánh dấu ở nhịp lấy mẫu.
 
+## Tài liệu bàn giao
+
+- [Kiến trúc, sơ đồ pipeline và cách trình diễn](docs/architecture.md)
+- [Cơ sở lý thuyết và kiểm chứng bằng OpenCV](docs/theory.md)
+- [Tách và nhận dạng ký tự](docs/recognition.md)
+- [Ảnh, nhãn và cách tái lập thực nghiệm](docs/data.md)
+- [Biểu đồ và ba ca sai trên tập công khai](docs/public_results.md)
+- [Bản nháp báo cáo và checklist nộp bài](docs/report.md)
+- [Bảng ghi nhận đóng góp nhóm](docs/team.md)
+
 ## Chạy trên Windows
 
 Cài Python 3.12, rồi chạy từ thư mục dự án:
@@ -22,7 +32,8 @@ Linux/macOS có thể chạy `python -m uvicorn app:app --host 127.0.0.1 --port 
 
 ```powershell
 .\.venv\Scripts\python.exe check_algorithms.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_detection.py -v
+.\.venv\Scripts\python.exe check_theory.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe main.py --image data/images/anh_gia_lap.png --no-display
 ```
 
@@ -66,7 +77,7 @@ Tải [Vietnamese License Plate OCR v1](https://www.kaggle.com/datasets/wirqhuy/
 | HOG + k-NN | 0/100 | 18/100 | 58,64% |
 | Tesseract | 10/100 | 10/100 | 75,19% |
 
-Đây là phép đo OCR trên ảnh biển cắt sẵn, độc lập với định vị. Số liệu ảnh tự chụp cần đo theo mục dưới.
+Đây là phép đo OCR trên ảnh biển cắt sẵn, độc lập với định vị. Dùng `--layout-labels docs/public_crop_layouts.csv` để xem riêng biển một dòng và hai dòng trên cùng 100 ảnh. [Cách gán nhãn bố cục và kết quả theo nhóm](docs/recognition.md). Số liệu ảnh tự chụp cần đo theo mục dưới.
 
 ## Tái chạy phép đo định vị công khai
 
@@ -92,10 +103,10 @@ Dùng bộ ảnh công khai có quyền sử dụng và ít nhất **200 ảnh n
 Để gán nhãn trên Windows, đặt ảnh của mỗi tập vào một thư mục dưới `data/private/`. Ví dụ, với tập đánh giá:
 
 ```powershell
-.\.venv\Scripts\python.exe annotate_dataset.py data/private/images/test --split test
+.\.venv\Scripts\python.exe annotate_dataset.py data/private/images/test --split test --metadata
 ```
 
-Khoanh vùng biển bằng chuột, nhấn Enter và nhập chuỗi đọc từ ảnh gốc. Chạy lại lệnh để tiếp tục từ các ảnh chưa gán nhãn. Dùng `--split train` hoặc `--split val` với thư mục tương ứng. Mỗi ảnh trong quy trình này có một biển cần gán nhãn.
+Khoanh vùng biển bằng chuột, nhấn Enter và nhập chuỗi đọc từ ảnh gốc. Chạy lại lệnh để tiếp tục từ các ảnh chưa gán nhãn. Dùng `--split train` hoặc `--split val` với thư mục tương ứng. Thêm `--metadata` để ghi bố cục biển, ánh sáng và góc chụp cho bảng kết quả theo nhóm. Mỗi ảnh trong quy trình này có một biển cần gán nhãn.
 
 Tạo manifest JSONL UTF-8, mỗi dòng là một ảnh có một biển đã gán nhãn. `image` tính từ thư mục chứa manifest. `bbox` là `[x, y, rộng, cao]` trong ảnh gốc. Ví dụ minh họa cấu trúc:
 
@@ -104,7 +115,7 @@ Tạo manifest JSONL UTF-8, mỗi dòng là một ảnh có một biển đã g�
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe evaluate.py data/private/labels.jsonl --split test --methods template hog tesseract --output results/evaluation.csv
+.\.venv\Scripts\python.exe evaluate.py data/private/labels.jsonl --split test --methods template hog tesseract --output results/evaluation.csv --report-dir results/report
 ```
 
 CSV lưu IoU định vị, IoU của kết quả cuối, chuỗi dự đoán, số lỗi chỉnh sửa ký tự và thời gian từng ảnh. Console in trung bình IoU, tỷ lệ định vị IoU ≥ 0,5, tỷ lệ đúng cả biển, CER và thời gian theo phương pháp. Chỉ tính kết quả OCR đúng nếu khung khớp nhãn với IoU ≥ 0,5. Khi báo cáo, ghi cấu hình máy, kích thước tập và phân tích các trường hợp sai. Bộ mã nguồn chưa kèm bộ ảnh thực và số liệu thực nghiệm của nhóm.

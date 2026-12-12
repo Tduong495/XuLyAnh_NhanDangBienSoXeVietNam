@@ -17,7 +17,7 @@ def choose_box(image):
     scale = min(1.0, 1100 / width, 700 / height)
     sw, sh = max(1, round(width * scale)), max(1, round(height * scale))
     preview = cv2.resize(image, (sw, sh), interpolation=cv2.INTER_AREA)
-    title = "Khoanh bien so - Enter de chon, Esc de bo qua"
+    title = "Khoanh bien so - Enter de chon, C de bo qua"
     try:
         x, y, w, h = cv2.selectROI(title, preview, showCrosshair=True)
     finally:
@@ -29,12 +29,34 @@ def choose_box(image):
     return [left, top, right - left, bottom - top]
 
 
-def annotate(folder, manifest, split):
+def capture_metadata() -> dict[str, str]:
+    fields = (
+        ("layout", "Loai bien", ("mot-dong", "hai-dong")),
+        ("lighting", "Anh sang", ("ngay", "toi", "choi")),
+        ("angle", "Goc chup", ("thang", "nghieng")),
+    )
+    record = {}
+    for key, title, values in fields:
+        choices = ", ".join(f"{index}={value}" for index, value in enumerate(values, 1))
+        while True:
+            answer = input(f"{title} ({choices}, Enter bo qua): ").strip()
+            if not answer:
+                break
+            if answer in {str(index) for index in range(1, len(values) + 1)}:
+                record[key] = values[int(answer) - 1]
+                break
+            print("Chon mot so trong danh sach.")
+    return record
+
+
+def annotate(folder: Path, manifest: Path, split: str, metadata: bool = False) -> int:
     root = manifest.parent.resolve()
     images = sorted(p.resolve() for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in SUFFIXES)
     if not images:
         raise ValueError(f"Khong tim thay anh trong {folder}.")
-    names = [(p, p.relative_to(root).as_posix()) for p in images]
+    if any(not path.is_relative_to(root) for path in images):
+        raise ValueError(f"Thu muc anh phai nam ben duoi thu muc nhan: {root}.")
+    names = [(path, path.relative_to(root).as_posix()) for path in images]
     records = []
     if manifest.exists():
         records = [json.loads(line) for line in manifest.read_text(encoding="utf-8-sig").splitlines()
@@ -58,7 +80,10 @@ def annotate(folder, manifest, split):
             print("Chi nhap chu, so, khoang trang, dau cham hoac gach ngang.")
         if not text:
             continue
-        records.append({"image": name, "bbox": box, "plate": text, "split": split, "source": "tu-chup"})
+        record = {"image": name, "bbox": box, "plate": text, "split": split, "source": "tu-chup"}
+        if metadata:
+            record.update(capture_metadata())
+        records.append(record)
         manifest.parent.mkdir(parents=True, exist_ok=True)
         temporary = manifest.with_suffix(manifest.suffix + ".tmp")
         temporary.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
@@ -74,8 +99,9 @@ def main():
     parser.add_argument("folder", type=Path, help="Thu muc anh nam ben duoi thu muc chua nhan")
     parser.add_argument("--output", type=Path, default=Path("data/private/labels.jsonl"))
     parser.add_argument("--split", choices=("train", "val", "test"), required=True)
+    parser.add_argument("--metadata", action="store_true", help="Nhap them loai bien, anh sang va goc chup")
     args = parser.parse_args()
-    added = annotate(args.folder, args.output, args.split)
+    added = annotate(args.folder, args.output, args.split, args.metadata)
     print(f"Da luu {added} nhan moi: {args.output}")
 
 
