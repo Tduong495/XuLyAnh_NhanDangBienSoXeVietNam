@@ -76,6 +76,14 @@ Phép đo trên đánh giá bộ định vị trước OCR. Các ngưỡng đư�
 
 Dùng bộ ảnh công khai có quyền sử dụng và ít nhất **200 ảnh nhóm tự chụp** theo yêu cầu đề tài. Ghi nguồn ảnh và tách tập theo cảnh hoặc xe trước khi chọn tham số. Giữ ảnh tự chụp và nhãn trong `data/private/` nếu dùng repo công khai.
 
+Để gán nhãn trên Windows, đặt ảnh của mỗi tập vào một thư mục dưới `data/private/`. Ví dụ, với tập đánh giá:
+
+```powershell
+.\.venv\Scripts\python.exe annotate_dataset.py data/private/images/test --split test
+```
+
+Khoanh vùng biển bằng chuột, nhấn Enter và nhập chuỗi đọc từ ảnh gốc. Chạy lại lệnh để tiếp tục từ các ảnh chưa gán nhãn. Dùng `--split train` hoặc `--split val` với thư mục tương ứng. Mỗi ảnh trong quy trình này có một biển cần gán nhãn.
+
 Tạo manifest JSONL UTF-8, mỗi dòng là một ảnh có một biển đã gán nhãn. `image` tính từ thư mục chứa manifest. `bbox` là `[x, y, rộng, cao]` trong ảnh gốc. Ví dụ minh họa cấu trúc:
 
 ```json
