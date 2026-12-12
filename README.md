@@ -27,6 +27,18 @@ Linux/macOS có thể chạy `python -m uvicorn app:app --host 127.0.0.1 --port 
 
 CLI lưu ảnh trung gian và ảnh biển số trong `results/`. Dùng `--camera 0` để chụp và xử lý từng khung hình bằng phím **S**. Ảnh giả lập chứa biển `30F12345` và chỉ dùng để kiểm thử.
 
+## Kiểm thử thuật toán bằng GoogleTest
+
+Cần CMake 3.24 trở lên và trình biên dịch C++17. Trên Windows, có thể dùng workload **Desktop development with C++** của Visual Studio 2022. Từ thư mục dự án đã có `.venv` và cài `requirements.txt`, chạy trong PowerShell có lệnh `cmake`:
+
+```powershell
+cmake -S tests/gtest -B build/gtest "-DPython3_EXECUTABLE=$($PWD.Path)\.venv\Scripts\python.exe"
+cmake --build build/gtest --config Release
+ctest --test-dir build/gtest -C Release --output-on-failure
+```
+
+CMake tải GoogleTest ở lần cấu hình đầu nếu máy chưa có sẵn. CTest chạy mã Python của dự án để lấy kết quả mỗi lần kiểm thử, rồi GoogleTest so với giá trị kỳ vọng cho Sobel, hình thái học, IoU và cú pháp biển số. Không cần chạy server web cho bộ kiểm thử này.
+
 ## Thuật toán
 
 1. **Định vị** (`src/preprocessing.py`, `src/detection.py`). Sobel Gx, top-hat và closing tự cài đặt bằng NumPy. Kết hợp biên và tương phản, ngưỡng Otsu, tìm contour theo nhiều kích thước kernel. Kernel nhỏ giữ cụm nét ở biển xa. Dò contour qua nhiều ngưỡng sáng để căn biên, rồi xếp hạng theo cụm nét giống hàng ký tự một hoặc hai dòng. Phép min/max của kernel chữ nhật được tách theo hai trục để giảm chi phí tính toán. Tọa độ hộp trả về theo ảnh gốc.

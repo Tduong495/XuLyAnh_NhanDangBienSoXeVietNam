@@ -7,3 +7,5 @@ results/*
 uploads/
 outputs/
 data/private/
+
+/build/gtest/
