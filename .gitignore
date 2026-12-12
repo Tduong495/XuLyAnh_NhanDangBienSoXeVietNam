@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 results/*
 !results/.gitkeep
+
+uploads/
+outputs/
+data/private/

@@ -1,69 +1,53 @@
-# XLA_BienSo — Bước 1: tiền xử lý ảnh
+# Nhận dạng biển số xe Việt Nam
 
-Dự án học tập cho **đề tài 14 — Nhận dạng biển số xe Việt Nam**.
+Dự án đề tài 14. Web FastAPI nhận ảnh, video tải lên hoặc video mẫu cục bộ. Kết quả gồm khung biển số, ảnh cắt, chuỗi ký tự, trạng thái cú pháp và thời điểm trong video. Có thể tải video AVI đã đánh dấu ở nhịp lấy mẫu.
 
-**Phiên bản này chỉ là BƯỚC 1:** mở ảnh hoặc camera, xử lý và lưu kết quả. **Chưa định vị, tách hay nhận dạng ký tự biển số.** Không được đưa kết quả hiện tại vào báo cáo như một kết quả nhận dạng hoàn chỉnh.
+## Chạy trên Windows
 
-## 1. Cài đặt trên Windows (Visual Studio Code)
-
-1. Giải nén ZIP vào vị trí tùy chọn, ví dụ `D:\XLA_BienSo_Buoc1`.
-2. Mở **VS Code → File → Open Folder** → chọn thư mục đã giải nén.
-3. Chọn **Terminal → New Terminal**.
-4. Chạy lần lượt (PowerShell):
+Cài Python 3.12, rồi chạy từ thư mục dự án:
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\run_first_time.bat
+```
+
+Mở http://127.0.0.1:8000. Những lần sau chạy `.\run.bat`. Nếu đã có `.venv` của bản trước, chạy lại `run_first_time.bat` để cài thư viện của web. Cài Tesseract riêng và thêm chương trình `tesseract` vào PATH để bật phương pháp đối chiếu Tesseract. Hai phương pháp còn lại chạy với các gói trong `requirements.txt`.
+
+- **Tải ảnh** hoặc **Tải video** để chọn tệp.
+- Chế độ **Video mẫu cục bộ** đọc `uploads/12.mp4`. Có thể đặt biến môi trường `ALPR_DEFAULT_VIDEO` thành đường dẫn video khác trước khi chạy server.
+- Ảnh cắt và video kết quả được lưu trong `outputs/`. Xóa thư mục sau buổi demo nếu cần dọn dữ liệu. Ứng dụng chạy cục bộ. Khi xử lý video, mỗi dòng tương ứng với một biển trên một khung hình được lấy mẫu.
+
+Linux/macOS có thể chạy `python -m uvicorn app:app --host 127.0.0.1 --port 8000` sau khi cài các gói trong `requirements.txt`.
+
+## Kiểm tra nhanh
+
+```powershell
 .\.venv\Scripts\python.exe check_algorithms.py
+.\.venv\Scripts\python.exe main.py --image data/images/anh_gia_lap.png --no-display
 ```
 
-Nếu lệnh `py -3.12` không tồn tại nhưng đã có Python 3.10+, thay bằng `py -3 -m venv .venv` hoặc `python -m venv .venv`.
+CLI lưu ảnh trung gian và ảnh biển số trong `results/`. Dùng `--camera 0` để chụp và xử lý từng khung hình bằng phím **S**. Ảnh giả lập chứa biển `30F12345` và chỉ dùng để kiểm thử.
 
-Không cần kích hoạt môi trường ảo, nên tránh được lỗi PowerShell Execution Policy.
+## Thuật toán
 
-## 2. Chạy ảnh giả lập để kiểm tra
+1. **Định vị** (`src/preprocessing.py`, `src/detection.py`). Sobel Gx, top-hat và closing tự cài đặt bằng NumPy. Kết hợp biên và tương phản, ngưỡng Otsu, tìm contour theo nhiều kích thước kernel. Lọc ứng viên theo kích thước, tỉ lệ và mật độ biên. Trả hộp trục song song theo tọa độ ảnh gốc.
+2. **Hiệu chỉnh và tách** (`src/deskew.py`, `src/segmentation.py`). Hough ước lượng góc nghiêng trong mặt phẳng. Otsu và histogram chiếu tách một hoặc hai dòng và các ký tự. Ảnh nghiêng phối cảnh mạnh có thể cần hiệu chỉnh thêm.
+3. **Đọc và kiểm tra** (`src/recognition.py`). So khớp mẫu bằng cosine trên ảnh ký tự đã chuẩn hóa. HOG + k-NN lấy ba láng giềng có trọng số. So sánh với Tesseract trên cùng tập ảnh có nhãn. Cú pháp kiểm tra mã khu vực và seri theo các dạng biển dân sự thông dụng, đồng thời thử sửa các cặp dễ nhầm theo vị trí. Biển đặc biệt nằm ngoài phạm vi bộ quy tắc.
+4. **Luồng dùng chung** (`src/pipeline.py`). CLI, web và đánh giá dùng cùng mã. Bản này dùng thuật toán xử lý ảnh truyền thống để định vị biển số. Hai trọng số YOLO của bản tham khảo không cần cho luồng chính.
+
+Hai bộ nhận dạng mặc định dùng chữ số/chữ cái tổng hợp từ nhiều font OpenCV, phù hợp kiểm thử và làm mốc so sánh ban đầu. Để bổ sung mẫu thực từ **tập huấn luyện**, đặt `ALPR_GLYPHS` trỏ tới thư mục dạng `A/*.png`, `0/*.png`, … với ký tự sáng trên nền đen. Khởi động lại ứng dụng sau khi thay mẫu. Giữ ảnh và ký tự từ tập đánh giá tách khỏi các mẫu này.
+
+## Đánh giá trên dữ liệu thật
+
+Dùng bộ ảnh công khai có quyền sử dụng và ít nhất **200 ảnh nhóm tự chụp** theo yêu cầu đề tài. Ghi nguồn ảnh và tách tập theo cảnh hoặc xe trước khi chọn tham số. Giữ ảnh tự chụp và nhãn trong `data/private/` nếu dùng repo công khai.
+
+Tạo manifest JSONL UTF-8, mỗi dòng là một ảnh có một biển đã gán nhãn. `image` tính từ thư mục chứa manifest. `bbox` là `[x, y, rộng, cao]` trong ảnh gốc. Ví dụ minh họa cấu trúc:
+
+```json
+{"image":"images/anh_001.jpg","bbox":[312,197,145,38],"plate":"30F-123.45","split":"test","source":"tu-chup"}
+```
 
 ```powershell
-.\.venv\Scripts\python.exe create_sample.py
-.\.venv\Scripts\python.exe main.py --image data/images/anh_gia_lap.png
+.\.venv\Scripts\python.exe evaluate.py data/private/labels.jsonl --split test --methods template hog tesseract --output results/evaluation.csv
 ```
 
-Ảnh giả lập chỉ dùng kiểm tra chương trình, **không** dùng tính độ chính xác hay thay cho dữ liệu tự chụp của đề tài.
-
-## 3. Thử ảnh thật của bạn
-
-Chạy:
-
-```powershell
-.\.venv\Scripts\python.exe main.py
-```
-
-Chọn một ảnh `JPG/PNG` có xe và biển số trên máy. Chương trình sẽ hiện 6 ảnh trung gian và lưu vào `results/<thoi_gian>/`.
-
-## 4. Thử camera (webcam hoặc iPhone qua Camo Studio)
-
-```powershell
-.\.venv\Scripts\python.exe main.py --camera 0
-```
-
-Nếu không mở được camera đúng thiết bị, thử `--camera 1` rồi `--camera 2`. Trên cửa sổ camera: **S** = chụp và xử lý 1 khung hình; **Q** hoặc **Esc** = thoát. Đảm bảo Camo Studio đang phát video trên máy tính nếu sử dụng iPhone.
-
-## 5. Các đầu ra
-
-- `01_anh_goc.png`: ảnh màu ban đầu
-- `02_anh_xam.png`: ảnh xám
-- `03_loc_nhieu.png`: làm trơn Gaussian
-- `04_bien_doc_numpy.png`: biên dọc Sobel **tự cài đặt NumPy**
-- `05_top_hat_numpy.png`: phép top-hat **tự cài đặt NumPy**
-- `06_closing_numpy.png`: phép closing **tự cài đặt NumPy**
-- `00_tong_hop.png`: ảnh ghép để kiểm tra quá trình xử lý
-
-File `check_algorithms.py` so sánh các phép toán tự cài đặt với OpenCV trên ảnh kiểm thử, in `sai so max`, `MSE`.
-
-## 6. Kết quả học được ở bước 1
-
-- Hình dung tác dụng từng bước tiền xử lý.
-- Thực hành thuật toán NumPy, thay vì chỉ dùng OpenCV.
-- Có ảnh trung gian làm tư liệu **sau khi kiểm chứng thực tế**.
-
-**Bước 2 tiếp theo:** tự động tìm và khoanh biển số bằng ứng viên contour, bộ lọc kích thước/tỉ lệ, sau đó cắt biển số để chuẩn bị tách ký tự.
+CSV lưu IoU định vị, IoU của kết quả cuối, chuỗi dự đoán, số lỗi chỉnh sửa ký tự và thời gian từng ảnh. Console in trung bình IoU, tỷ lệ định vị IoU ≥ 0,5, tỷ lệ đúng cả biển, CER và thời gian theo phương pháp. Chỉ tính kết quả OCR đúng nếu khung khớp nhãn với IoU ≥ 0,5. Khi báo cáo, ghi cấu hình máy, kích thước tập và phân tích các trường hợp sai. Bộ mã nguồn chưa kèm bộ ảnh thực và số liệu thực nghiệm của nhóm.

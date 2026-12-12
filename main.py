@@ -1,4 +1,4 @@
-"""Buoc 1: nap anh hoac camera, tien xu ly, luu 6 anh trung gian."""
+"""Doc anh hoac camera, tien xu ly va nhan dang bien so."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 
 from src.preprocessing import preprocess
+from src.pipeline import analyze, annotate
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
@@ -75,8 +76,16 @@ def run_pipeline(img: np.ndarray, display: bool = True) -> Path:
     preview = make_contact_sheet(images)
     save_png(output_dir / "00_tong_hop.png", preview)
 
-    print(f"\nHoan tat tien xu ly! Anh ket qua: {output_dir}")
-    print("Ghi chu: buoc 1 CHUA doc ky tu bien so. Sang buoc 2 moi dinh vi bien so.")
+    plates = analyze(img)
+    if plates:
+        save_png(output_dir / "07_vi_tri_bien_so.png", annotate(img, plates))
+        for index, plate in enumerate(plates):
+            filename = "08_anh_cat_bien_so.png" if index == 0 else f"08_anh_cat_bien_so_{index+1}.png"
+            save_png(output_dir / filename, plate.crop)
+            print(f"Bien so: {plate.text or '(chua doc duoc)'} | Dung mau cu phap: {plate.syntax_ok}")
+    else:
+        print("Khong tim thay ung vien bien so.")
+    print(f"Ket qua: {output_dir}")
     if display:
         cv2.namedWindow("Ket qua tien xu ly - nhan phim bat ky de dong", cv2.WINDOW_NORMAL)
         cv2.imshow("Ket qua tien xu ly - nhan phim bat ky de dong", preview)
@@ -133,7 +142,7 @@ def run_camera(index: int) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="De tai 14 - Buoc 1: tien xu ly anh bien so")
+    parser = argparse.ArgumentParser(description="De tai 14 - Nhan dang bien so xe Viet Nam")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--image", type=Path, help="Duong dan anh xe, vi du: data/images/xe.jpg")
     mode.add_argument("--camera", type=int, nargs="?", const=0, help="Mo camera (mac dinh 0).")

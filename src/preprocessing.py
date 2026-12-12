@@ -1,4 +1,4 @@
-"""Tien xu ly va hai phep toan tu cai dat bang NumPy (buoc 1)."""
+"""Tien xu ly, Sobel va hinh thai hoc tu cai dat bang NumPy."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def top_hat_numpy(gray: np.ndarray, kernel_width: int = 9, kernel_height: int = 
     """White top-hat = anh goc - opening, voi opening = dilation(erosion)."""
     eroded = rectangular_minmax_numpy(gray, kernel_width, kernel_height, "min")
     opened = rectangular_minmax_numpy(eroded, kernel_width, kernel_height, "max")
-    return cv2.subtract(gray, opened)
+    return np.maximum(gray.astype(np.int16) - opened, 0).astype(np.uint8)
 
 
 def closing_numpy(gray: np.ndarray, kernel_width: int = 13, kernel_height: int = 3) -> np.ndarray:
@@ -67,7 +67,7 @@ def closing_numpy(gray: np.ndarray, kernel_width: int = 13, kernel_height: int =
 def preprocess(image_bgr: np.ndarray) -> dict[str, np.ndarray]:
     """Xu ly anh BGR; tra ve cac anh trung gian de hoc/so sanh.
 
-    Chua co buoc dinh vi, cat va nhan dang bien so trong phien ban nay.
+    Dinh vi va nhan dang duoc goi rieng tu src.pipeline.
     """
     if image_bgr is None or image_bgr.ndim != 3 or image_bgr.shape[2] != 3:
         raise ValueError("Can mot anh BGR 3 kenh hop le.")
